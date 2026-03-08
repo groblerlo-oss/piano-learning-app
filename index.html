@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Piano Learning - Interactive Lessons</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 100%;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            padding: 20px 40px;
+            border: none;
+            background: white;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 1.3em;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .mode-btn:active {
+            transform: scale(0.95);
+        }
+
+        .mode-btn.active {
+            background: #ffd700;
+            color: #333;
+        }
+
+        /* Main Content Area */
+        .content {
+            display: none;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .content.active {
+            display: block;
+            animation: fadeIn 0.4s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Piano Keyboard - iPad Optimized */
+        .keyboard-container {
+            display: flex;
+            justify-content: center;
+            margin: 30px 0;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 15px;
+        }
+
+        .keyboard {
+            display: flex;
+            position: relative;
+            touch-action: none;
+        }
+
+        .key {
+            border: 3px solid #333;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            font-weight: bold;
+            position: relative;
+        }
+
+        .white-key {
+            width: 80px;
+            height: 350px;
+            background: white;
+            color: #666;
+            z-index: 1;
+            padding-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .white-key:active {
+            background: #e0e0e0;
+            transform: translateY(3px);
+        }
+
+        .white-key.highlight {
+            background: #ffd700 !important;
+            animation: pulse 1s infinite;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+            border-color: #ff6b00;
+            border-width: 5px;
+        }
+
+        .white-key.correct {
+            background: #4CAF50 !important;
+            animation: correctFlash 0.5s;
+        }
+
+        .white-key.wrong {
+            background: #f44336 !important;
+            animation: shake 0.3s;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes correctFlash {
+            0%, 100% { background: #4CAF50; }
+            50% { background: #81C784; }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .black-key {
+            width: 55px;
+            height: 220px;
+            background: #333;
+            color: white;
+            position: absolute;
+            z-index: 2;
+            font-size: 1.2em;
+            padding-bottom: 15px;
+        }
+
+        .black-key:active {
+            background: #555;
+            transform: translateY(3px);
+        }
+
+        .black-key.highlight {
+            background: #ffd700 !important;
+            color: #333;
+            animation: pulse 1s infinite;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+            border-color: #ff6b00;
+            border-width: 5px;
+        }
+
+        /* Position black keys */
+        .black-key[data-note="C#"] { left: 56px; }
+        .black-key[data-note="D#"] { left: 136px; }
+        .black-key[data-note="F#"] { left: 296px; }
+        .black-key[data-note="G#"] { left: 376px; }
+        .black-key[data-note="A#"] { left: 456px; }
+
+        /* Instruction Panel */
+        .instruction-panel {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .instruction-panel h2 {
+            font-size: 2em;
+            margin-bottom: 15px;
+        }
+
+        .instruction-panel p {
+            font-size: 1.5em;
+            line-height: 1.6;
+        }
+
+        .current-note {
+            font-size: 4em;
+            font-weight: bold;
+            margin: 20px 0;
+            padding: 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 15px;
+            display: inline-block;
+            min-width: 150px;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            background: #e0e0e0;
+            border-radius: 10px;
+            height: 30px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            height: 100%;
+            transition: width 0.5s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Lesson List */
+        .lesson-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .lesson-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .lesson-card:active {
+            transform: scale(0.95);
+        }
+
+        .lesson-card.completed {
+            background: linear-gradient(135deg, #4CAF50 0%, #8BC34A 100%);
+        }
+
+        .lesson-card.locked {
+            background: #999;
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .lesson-number {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .lesson-card h3 {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+        }
+
+        .lesson-card p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .lesson-status {
+            margin-top: 15px;
+            font-size: 2em;
+        }
+
+        /* Control Buttons */
+        .control-btns {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 20px 40px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1.3em;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-warning {
+            background: #FF9800;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            color: white;
+        }
+
+        /* Stats Display */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 3em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .stat-label {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        /* Message Display */
+        .message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 50px rgba(0,0,0,0.5);
+            z-index: 1000;
+            text-align: center;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+            animation: popIn 0.3s;
+        }
+
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        .message h2 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #4CAF50;
+        }
+
+        .message p {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+        }
+
+        /* Celebration */
+        .celebration {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        @media (max-width: 768px) {
+            .white-key {
+                width: 60px;
+                height: 280px;
+                font-size: 1.2em;
+            }
+
+            .black-key {
+                width: 42px;
+                height: 180px;
+                font-size: 1em;
+            }
+
+            .black-key[data-note="C#"] { left: 42px; }
+            .black-key[data-note="D#"] { left: 102px; }
+            .black-key[data-note="F#"] { left: 222px; }
+            .black-key[data-note="G#"] { left: 282px; }
+            .black-key[data-note="A#"] { left: 342px; }
+
+            .current-note {
+                font-size: 3em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Piano Learning</h1>
+            <p style="font-size: 1.2em; opacity: 0.9;">Interactive Lessons for Beginners</p>
+        </header>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" onclick="switchMode('lessons')">Lessons</button>
+            <button class="mode-btn" onclick="switchMode('practice')">Free Practice</button>
+            <button class="mode-btn" onclick="switchMode('progress')">Progress</button>
+        </div>
+
+        <!-- Lessons Mode -->
+        <div id="lessons-content" class="content active">
+            <h2 style="text-align: center; margin-bottom: 20px; font-size: 2em;">Choose a Lesson</h2>
+            <div class="lesson-grid" id="lessonGrid"></div>
+        </div>
+
+        <!-- Active Lesson -->
+        <div id="active-lesson" class="content">
+            <div class="instruction-panel">
+                <h2 id="lessonTitle">Lesson Title</h2>
+                <p id="lessonInstruction">Follow the highlighted keys on the keyboard below</p>
+                <div class="current-note" id="currentNote">-</div>
+                <p id="stepCounter" style="font-size: 1.2em; margin-top: 10px;">Step 0 / 0</p>
+            </div>
+
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar" style="width: 0%;">0%</div>
+            </div>
+
+            <div class="keyboard-container">
+                <div class="keyboard" id="keyboard">
+                    <!-- White keys -->
+                    <div class="key white-key" data-note="C" ontouchstart="handleKeyPress('C4', event)" onclick="handleKeyPress('C4', event)">C</div>
+                    <div class="key white-key" data-note="D" ontouchstart="handleKeyPress('D4', event)" onclick="handleKeyPress('D4', event)">D</div>
+                    <div class="key white-key" data-note="E" ontouchstart="handleKeyPress('E4', event)" onclick="handleKeyPress('E4', event)">E</div>
+                    <div class="key white-key" data-note="F" ontouchstart="handleKeyPress('F4', event)" onclick="handleKeyPress('F4', event)">F</div>
+                    <div class="key white-key" data-note="G" ontouchstart="handleKeyPress('G4', event)" onclick="handleKeyPress('G4', event)">G</div>
+                    <div class="key white-key" data-note="A" ontouchstart="handleKeyPress('A4', event)" onclick="handleKeyPress('A4', event)">A</div>
+                    <div class="key white-key" data-note="B" ontouchstart="handleKeyPress('B4', event)" onclick="handleKeyPress('B4', event)">B</div>
+                    <!-- Black keys -->
+                    <div class="key black-key" data-note="C#" ontouchstart="handleKeyPress('C#4', event)" onclick="handleKeyPress('C#4', event)">C#</div>
+                    <div class="key black-key" data-note="D#" ontouchstart="handleKeyPress('D#4', event)" onclick="handleKeyPress('D#4', event)">D#</div>
+                    <div class="key black-key" data-note="F#" ontouchstart="handleKeyPress('F#4', event)" onclick="handleKeyPress('F#4', event)">F#</div>
+                    <div class="key black-key" data-note="G#" ontouchstart="handleKeyPress('G#4', event)" onclick="handleKeyPress('G#4', event)">G#</div>
+                    <div class="key black-key" data-note="A#" ontouchstart="handleKeyPress('A#4', event)" onclick="handleKeyPress('A#4', event)">A#</div>
+                </div>
+            </div>
+
+            <div class="control-btns">
+                <button class="btn btn-warning" onclick="restartLesson()">Restart Lesson</button>
+                <button class="btn btn-danger" onclick="exitLesson()">Exit to Lessons</button>
+            </div>
+        </div>
+
+        <!-- Practice Mode -->
+        <div id="practice-content" class="content">
+            <h2 style="text-align: center; margin-bottom: 20px; font-size: 2em;">Free Practice</h2>
+            <p style="text-align: center; font-size: 1.3em; margin-bottom: 30px;">
+                Play any keys you want! Practice the notes you've learned.
+            </p>
+
+            <div class="keyboard-container">
+                <div class="keyboard">
+                    <!-- White keys -->
+                    <div class="key white-key" data-note="C" ontouchstart="playNote('C4', event)" onclick="playNote('C4', event)">C</div>
+                    <div class="key white-key" data-note="D" ontouchstart="playNote('D4', event)" onclick="playNote('D4', event)">D</div>
+                    <div class="key white-key" data-note="E" ontouchstart="playNote('E4', event)" onclick="playNote('E4', event)">E</div>
+                    <div class="key white-key" data-note="F" ontouchstart="playNote('F4', event)" onclick="playNote('F4', event)">F</div>
+                    <div class="key white-key" data-note="G" ontouchstart="playNote('G4', event)" onclick="playNote('G4', event)">G</div>
+                    <div class="key white-key" data-note="A" ontouchstart="playNote('A4', event)" onclick="playNote('A4', event)">A</div>
+                    <div class="key white-key" data-note="B" ontouchstart="playNote('B4', event)" onclick="playNote('B4', event)">B</div>
+                    <!-- Black keys -->
+                    <div class="key black-key" data-note="C#" ontouchstart="playNote('C#4', event)" onclick="playNote('C#4', event)">C#</div>
+                    <div class="key black-key" data-note="D#" ontouchstart="playNote('D#4', event)" onclick="playNote('D#4', event)">D#</div>
+                    <div class="key black-key" data-note="F#" ontouchstart="playNote('F#4', event)" onclick="playNote('F#4', event)">F#</div>
+                    <div class="key black-key" data-note="G#" ontouchstart="playNote('G#4', event)" onclick="playNote('G#4', event)">G#</div>
+                    <div class="key black-key" data-note="A#" ontouchstart="playNote('A#4', event)" onclick="playNote('A#4', event)">A#</div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <p style="font-size: 1.2em; color: #666;">
+                    Write the note names (C, D, E, F, G, A, B) on your physical keyboard keys to help you learn!
+                </p>
+            </div>
+        </div>
+
+        <!-- Progress Mode -->
+        <div id="progress-content" class="content">
+            <h2 style="text-align: center; margin-bottom: 20px; font-size: 2em;">Your Progress</h2>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Lessons Completed</div>
+                    <div class="stat-value" id="completedCount">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Lessons</div>
+                    <div class="stat-value" id="totalLessons">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Practice Days</div>
+                    <div class="stat-value" id="practiceDays">0</div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn btn-danger" onclick="resetProgress()">Reset All Progress</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Message -->
+    <div class="message" id="successMessage">
+        <h2>Lesson Complete!</h2>
+        <p id="successText">Great job! You've completed this lesson.</p>
+        <button class="btn btn-primary" onclick="closeMessage()">Continue</button>
+    </div>
+
+    <div class="celebration" id="celebration"></div>
+
+    <script>
+        // Audio Context
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Note frequencies
+        const noteFrequencies = {
+            'C4': 261.63, 'C#4': 277.18, 'D4': 293.66, 'D#4': 311.13,
+            'E4': 329.63, 'F4': 349.23, 'F#4': 369.99, 'G4': 392.00,
+            'G#4': 415.30, 'A4': 440.00, 'A#4': 466.16, 'B4': 493.88
+        };
+
+        // Lessons Data
+        const lessons = [
+            {
+                id: 1,
+                title: "Finding C",
+                description: "Learn to find and play the note C",
+                steps: [
+                    { note: 'C4', instruction: 'Find the C key on your keyboard and press it' },
+                    { note: 'C4', instruction: 'Press C again' },
+                    { note: 'C4', instruction: 'One more time - press C' },
+                    { note: 'C4', instruction: 'Perfect! Press C one last time' }
+                ]
+            },
+            {
+                id: 2,
+                title: "C to D",
+                description: "Practice playing C and D",
+                steps: [
+                    { note: 'C4', instruction: 'Start with C' },
+                    { note: 'D4', instruction: 'Now press D (next to C)' },
+                    { note: 'C4', instruction: 'Back to C' },
+                    { note: 'D4', instruction: 'Press D again' },
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'D4', instruction: 'D' }
+                ]
+            },
+            {
+                id: 3,
+                title: "C D E Pattern",
+                description: "Learn the first three notes",
+                steps: [
+                    { note: 'C4', instruction: 'Press C' },
+                    { note: 'D4', instruction: 'Press D' },
+                    { note: 'E4', instruction: 'Press E' },
+                    { note: 'C4', instruction: 'Back to C' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'E4', instruction: 'E' }
+                ]
+            },
+            {
+                id: 4,
+                title: "C Major Scale Part 1",
+                description: "Learn C D E F",
+                steps: [
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'E4', instruction: 'E' },
+                    { note: 'F4', instruction: 'F' },
+                    { note: 'E4', instruction: 'E' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'C4', instruction: 'C' }
+                ]
+            },
+            {
+                id: 5,
+                title: "C Major Scale Part 2",
+                description: "Learn F G A",
+                steps: [
+                    { note: 'F4', instruction: 'F' },
+                    { note: 'G4', instruction: 'G' },
+                    { note: 'A4', instruction: 'A' },
+                    { note: 'G4', instruction: 'G' },
+                    { note: 'F4', instruction: 'F' }
+                ]
+            },
+            {
+                id: 6,
+                title: "Full C Major Scale",
+                description: "Play the complete scale C to C",
+                steps: [
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'E4', instruction: 'E' },
+                    { note: 'F4', instruction: 'F' },
+                    { note: 'G4', instruction: 'G' },
+                    { note: 'A4', instruction: 'A' },
+                    { note: 'B4', instruction: 'B' }
+                ]
+            },
+            {
+                id: 7,
+                title: "Hot Cross Buns",
+                description: "Your first song! E D C",
+                steps: [
+                    { note: 'E4', instruction: 'E' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'E4', instruction: 'E' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'C4', instruction: 'C' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'E4', instruction: 'E' },
+                    { note: 'D4', instruction: 'D' },
+                    { note: 'C4', instruction: 'C' }
+                ]
+            },
+            {
+                id: 8,
+                title: "Mary Had a Little Lamb",
+                description: "Classic children's song",
+                steps: [
+                    { note: 'E4', instruction: 'Ma-' },
+                    { note: 'D4', instruction: 'ry' },
+                    { note: 'C4', instruction: 'had' },
+                    { note: 'D4', instruction: 'a' },
+                    { note: 'E4', instruction: 'lit-' },
+                    { note: 'E4', instruction: 'tle' },
+                    { note: 'E4', instruction: 'lamb' },
+                    { note: 'D4', instruction: 'lit-' },
+                    { note: 'D4', instruction: 'tle' },
+                    { note: 'D4', instruction: 'lamb' },
+                    { note: 'E4', instruction: 'lit-' },
+                    { note: 'G4', instruction: 'tle' },
+                    { note: 'G4', instruction: 'lamb' }
+                ]
+            }
+        ];
+
+        // State
+        let currentLesson = null;
+        let currentStep = 0;
+        let completedLessons = JSON.parse(localStorage.getItem('completedLessons') || '[]');
+
+        // Initialize
+        function init() {
+            renderLessons();
+            updateProgress();
+            updatePracticeDay();
+        }
+
+        // Switch Mode
+        function switchMode(mode) {
+            document.querySelectorAll('.content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+
+            if (mode === 'lessons') {
+                document.getElementById('lessons-content').classList.add('active');
+                event.target.classList.add('active');
+            } else if (mode === 'practice') {
+                document.getElementById('practice-content').classList.add('active');
+                event.target.classList.add('active');
+            } else if (mode === 'progress') {
+                document.getElementById('progress-content').classList.add('active');
+                event.target.classList.add('active');
+                updateProgress();
+            }
+        }
+
+        // Render Lessons
+        function renderLessons() {
+            const grid = document.getElementById('lessonGrid');
+            grid.innerHTML = lessons.map(lesson => {
+                const completed = completedLessons.includes(lesson.id);
+                const locked = lesson.id > 1 && !completedLessons.includes(lesson.id - 1);
+
+                return `
+                    <div class="lesson-card ${completed ? 'completed' : ''} ${locked ? 'locked' : ''}"
+                         onclick="${locked ? '' : `startLesson(${lesson.id})`}">
+                        <div class="lesson-number">${lesson.id}</div>
+                        <h3>${lesson.title}</h3>
+                        <p>${lesson.description}</p>
+                        <div class="lesson-status">
+                            ${completed ? '✅' : locked ? '🔒' : '▶️'}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Start Lesson
+        function startLesson(lessonId) {
+            currentLesson = lessons.find(l => l.id === lessonId);
+            currentStep = 0;
+
+            document.querySelectorAll('.content').forEach(el => el.classList.remove('active'));
+            document.getElementById('active-lesson').classList.add('active');
+
+            updateLessonDisplay();
+        }
+
+        // Update Lesson Display
+        function updateLessonDisplay() {
+            if (!currentLesson || currentStep >= currentLesson.steps.length) return;
+
+            const step = currentLesson.steps[currentStep];
+            document.getElementById('lessonTitle').textContent = currentLesson.title;
+            document.getElementById('lessonInstruction').textContent = step.instruction;
+            document.getElementById('currentNote').textContent = step.note.replace('4', '');
+            document.getElementById('stepCounter').textContent =
+                `Step ${currentStep + 1} / ${currentLesson.steps.length}`;
+
+            const progress = ((currentStep) / currentLesson.steps.length) * 100;
+            const progressBar = document.getElementById('progressBar');
+            progressBar.style.width = progress + '%';
+            progressBar.textContent = Math.round(progress) + '%';
+
+            // Highlight correct key
+            clearHighlights();
+            const note = step.note.replace('4', '');
+            const key = document.querySelector(`#active-lesson .key[data-note="${note}"]`);
+            if (key) {
+                key.classList.add('highlight');
+            }
+        }
+
+        // Handle Key Press
+        function handleKeyPress(note, event) {
+            event.preventDefault();
+            if (!currentLesson) return;
+
+            const step = currentLesson.steps[currentStep];
+            const pressedKey = document.querySelector(`#active-lesson .key[data-note="${note.replace('4', '')}"]`);
+
+            if (step.note === note) {
+                // Correct note!
+                playNote(note);
+                pressedKey.classList.remove('highlight');
+                pressedKey.classList.add('correct');
+
+                setTimeout(() => {
+                    pressedKey.classList.remove('correct');
+                    currentStep++;
+
+                    if (currentStep >= currentLesson.steps.length) {
+                        completeLesson();
+                    } else {
+                        updateLessonDisplay();
+                    }
+                }, 300);
+            } else {
+                // Wrong note
+                playNote(note);
+                pressedKey.classList.add('wrong');
+                setTimeout(() => pressedKey.classList.remove('wrong'), 300);
+            }
+        }
+
+        // Play Note
+        function playNote(note, event) {
+            if (event) event.preventDefault();
+
+            const frequency = noteFrequencies[note];
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = frequency;
+            oscillator.type = 'sine';
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 1);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 1);
+        }
+
+        // Clear Highlights
+        function clearHighlights() {
+            document.querySelectorAll('.key').forEach(key => {
+                key.classList.remove('highlight', 'correct', 'wrong');
+            });
+        }
+
+        // Complete Lesson
+        function completeLesson() {
+            if (!completedLessons.includes(currentLesson.id)) {
+                completedLessons.push(currentLesson.id);
+                localStorage.setItem('completedLessons', JSON.stringify(completedLessons));
+            }
+
+            const progressBar = document.getElementById('progressBar');
+            progressBar.style.width = '100%';
+            progressBar.textContent = '100%';
+
+            showSuccessMessage();
+        }
+
+        // Show Success Message
+        function showSuccessMessage() {
+            const message = document.getElementById('successMessage');
+            const text = document.getElementById('successText');
+
+            text.textContent = `Great job! You completed "${currentLesson.title}"!`;
+            message.classList.add('show');
+        }
+
+        // Close Message
+        function closeMessage() {
+            document.getElementById('successMessage').classList.remove('show');
+            exitLesson();
+        }
+
+        // Restart Lesson
+        function restartLesson() {
+            currentStep = 0;
+            updateLessonDisplay();
+        }
+
+        // Exit Lesson
+        function exitLesson() {
+            currentLesson = null;
+            currentStep = 0;
+            clearHighlights();
+            renderLessons();
+
+            document.querySelectorAll('.content').forEach(el => el.classList.remove('active'));
+            document.getElementById('lessons-content').classList.add('active');
+
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.mode-btn')[0].classList.add('active');
+        }
+
+        // Update Progress
+        function updateProgress() {
+            document.getElementById('completedCount').textContent = completedLessons.length;
+            document.getElementById('totalLessons').textContent = lessons.length;
+            document.getElementById('practiceDays').textContent =
+                localStorage.getItem('practiceDays') || '0';
+        }
+
+        // Update Practice Day
+        function updatePracticeDay() {
+            const today = new Date().toDateString();
+            const lastPractice = localStorage.getItem('lastPracticeDay');
+
+            if (lastPractice !== today) {
+                const days = parseInt(localStorage.getItem('practiceDays') || '0');
+                localStorage.setItem('practiceDays', (days + 1).toString());
+                localStorage.setItem('lastPracticeDay', today);
+            }
+        }
+
+        // Reset Progress
+        function resetProgress() {
+            if (confirm('Are you sure you want to reset all progress?')) {
+                localStorage.removeItem('completedLessons');
+                localStorage.removeItem('practiceDays');
+                localStorage.removeItem('lastPracticeDay');
+                completedLessons = [];
+                renderLessons();
+                updateProgress();
+            }
+        }
+
+        // Initialize app
+        init();
+    </script>
+</body>
+</html>
